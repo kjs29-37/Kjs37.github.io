@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a Key Worker Living Rent home saves</title>
+<meta name="description" content="Private rent vs Key Worker Living Rent benchmark in each London borough: the monthly saving per home, one-bed or two-bed.">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" charset="utf-8"></script>
+<style>
+  :root { --ink: #1a1a1a; --muted: #5a5a5a; --rule: #dcdcdc; --panel: #f3f4f6;
+          --inner: #E69F00; --outer: #0072B2; --kwlr: #009E73; --accent: #009E73; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink);
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 40px; }
+  .kicker { width: 44px; height: 6px; background: var(--accent); margin-bottom: 14px; }
+  h1 { font-size: clamp(22px, 3vw, 30px); line-height: 1.2; margin: 0 0 8px; }
+  .sub { color: var(--muted); font-size: 16px; line-height: 1.45; margin: 0 0 14px; max-width: 880px; }
+  details { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; max-width: 880px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p, details li { font-size: 15px; line-height: 1.5; color: #333; }
+  .controls { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-end; margin: 4px 0 8px; }
+  .label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid #bbb; border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 9px 16px; font-size: 15px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid #bbb; }
+  .seg button[aria-pressed=true] { background: #0b5e8a; color: #fff; font-weight: 600; }
+  input[type=search] { width: 260px; max-width: 100%; font-size: 15px; padding: 9px 14px; border: 1px solid #bbb; border-radius: 999px; }
+  .pins { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; min-height: 34px; }
+  .pin { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #999; border-radius: 999px; padding: 5px 10px 5px 12px; font-size: 14px; background: #fff; }
+  .pin button { border: 0; background: none; font-size: 16px; cursor: pointer; color: #555; padding: 0 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: #333; margin: 6px 0 0; }
+  .legend i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .summary { font-size: 15px; color: #222; margin: 12px 0 0; max-width: 900px; }
+  footer { margin-top: 16px; font-size: 12px; line-height: 1.5; color: var(--muted); max-width: 900px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker"></div>
+  <h1 id="title"></h1>
+  <p class="sub" id="subtitle"></p>
+
+  <details>
+    <summary>What is this chart?</summary>
+    <p>Key Worker Living Rent (KWLR) homes are new homes for key workers such as nurses, teachers and police officers. The Greater London
+      Authority (GLA) sets a maximum rent for each borough (the <i>benchmark</i>), based on 40% of key workers' average net household income.</p>
+    <ul>
+      <li><b>Grey dot:</b> what a typical home of that size costs to rent privately in the borough (ONS, October 2026).</li>
+      <li><b>Green diamond:</b> the maximum KWLR rent for the same size of home (GLA, 2026–27).</li>
+      <li><b>The gap between them</b> is how much a key worker would save each month by living in a KWLR home instead of renting privately.</li>
+    </ul>
+    <p>The saving is largest where private rents are far above the KWLR cap, which is mostly central London. It does not include the cost
+      of building there, which is also higher in the centre.</p>
+  </details>
+
+  <div class="controls">
+    <div>
+      <span class="label">Home size</span>
+      <div class="seg" id="size">
+        <button type="button" data-v="2" aria-pressed="true">Two-bed</button><button type="button" data-v="1" aria-pressed="false">One-bed</button>
+      </div>
+    </div>
+    <div>
+      <span class="label">Show</span>
+      <div class="seg" id="area">
+        <button type="button" data-v="all" aria-pressed="true">All London</button><button type="button" data-v="Inner London" aria-pressed="false">Inner</button><button type="button" data-v="Outer London" aria-pressed="false">Outer</button>
+      </div>
+    </div>
+    <div>
+      <label class="label" for="find">Find and pin a borough</label>
+      <input id="find" type="search" list="names" placeholder="e.g. Hackney" autocomplete="off">
+      <datalist id="names"></datalist>
+    </div>
+  </div>
+  <div class="pins" id="pins"></div>
+  <div class="legend">
+    <span><i style="width:11px;height:11px;border-radius:50%;background:#444"></i>Private rent</span>
+    <span><i style="width:11px;height:11px;background:var(--kwlr);transform:rotate(45deg)"></i>KWLR benchmark</span>
+    <span>Borough names: <b style="color:var(--inner)">inner</b> / <b style="color:var(--outer)">outer</b> London</span>
+    <span>Numbers: monthly saving per home</span>
+  </div>
+
+  <div id="chart" role="img" aria-label="Dot chart of private rent and KWLR benchmark by borough"></div>
+  <p class="summary" id="summary"></p>
+
+  <footer>
+    Sources: GLA, Key Worker Living Rent homes, borough rent and service-charge benchmarks 2026–27 (accessed 8 December 2026);
+    ONS Price Index of Private Rents, release 18 November 2026, October 2026 (Open Government Licence v3.0). City of London has no ONS rent estimate.
+    Made by Group H (MSIN0167, UCL) from the notebook GroupH_website_pages_BACKUP.ipynb.
+  </footer>
+</main>
+
+<script>
+const D = {"boroughs":[{"name":"Barking and Dagenham","group":"Outer London","rent2":1727.0,"kwlr2":1195.0,"rent1":1380.0,"kwlr1":1065.0},{"name":"Barnet","group":"Outer London","rent2":1868.0,"kwlr2":1238.0,"rent1":1506.0,"kwlr1":1106.0},{"name":"Bexley","group":"Outer London","rent2":1535.0,"kwlr2":1136.0,"rent1":1235.0,"kwlr1":972.0},{"name":"Brent","group":"Outer London","rent2":1940.0,"kwlr2":1247.0,"rent1":1579.0,"kwlr1":1120.0},{"name":"Bromley","group":"Outer London","rent2":1662.0,"kwlr2":1167.0,"rent1":1328.0,"kwlr1":1025.0},{"name":"Camden","group":"Inner London","rent2":2644.0,"kwlr2":1469.0,"rent1":2069.0,"kwlr1":1292.0},{"name":"Croydon","group":"Outer London","rent2":1585.0,"kwlr2":1144.0,"rent1":1273.0,"kwlr1":986.0},{"name":"Ealing","group":"Outer London","rent2":2053.0,"kwlr2":1285.0,"rent1":1644.0,"kwlr1":1144.0},{"name":"Enfield","group":"Outer London","rent2":1774.0,"kwlr2":1192.0,"rent1":1429.0,"kwlr1":1063.0},{"name":"Greenwich","group":"Outer London","rent2":1941.0,"kwlr2":1245.0,"rent1":1568.0,"kwlr1":1113.0},{"name":"Hackney","group":"Inner London","rent2":2510.0,"kwlr2":1424.0,"rent1":2015.0,"kwlr1":1270.0},{"name":"Hammersmith and Fulham","group":"Inner London","rent2":2673.0,"kwlr2":1461.0,"rent1":2037.0,"kwlr1":1266.0},{"name":"Haringey","group":"Inner London","rent2":2052.0,"kwlr2":1301.0,"rent1":1651.0,"kwlr1":1162.0},{"name":"Harrow","group":"Outer London","rent2":1720.0,"kwlr2":1192.0,"rent1":1395.0,"kwlr1":1068.0},{"name":"Havering","group":"Outer London","rent2":1548.0,"kwlr2":1145.0,"rent1":1221.0,"kwlr1":969.0},{"name":"Hillingdon","group":"Outer London","rent2":1611.0,"kwlr2":1151.0,"rent1":1270.0,"kwlr1":982.0},{"name":"Hounslow","group":"Outer London","rent2":1963.0,"kwlr2":1259.0,"rent1":1593.0,"kwlr1":1129.0},{"name":"Islington","group":"Inner London","rent2":2722.0,"kwlr2":1470.0,"rent1":2196.0,"kwlr1":1313.0},{"name":"Kensington and Chelsea","group":"Inner London","rent2":3500.0,"kwlr2":1733.0,"rent1":2691.0,"kwlr1":1506.0},{"name":"Kingston upon Thames","group":"Outer London","rent2":1776.0,"kwlr2":1221.0,"rent1":1394.0,"kwlr1":1077.0},{"name":"Lambeth","group":"Inner London","rent2":2372.0,"kwlr2":1396.0,"rent1":1905.0,"kwlr1":1245.0},{"name":"Lewisham","group":"Inner London","rent2":1798.0,"kwlr2":1218.0,"rent1":1462.0,"kwlr1":1092.0},{"name":"Merton","group":"Outer London","rent2":2043.0,"kwlr2":1272.0,"rent1":1653.0,"kwlr1":1139.0},{"name":"Newham","group":"Inner London","rent2":2006.0,"kwlr2":1280.0,"rent1":1639.0,"kwlr1":1152.0},{"name":"Redbridge","group":"Outer London","rent2":1699.0,"kwlr2":1186.0,"rent1":1381.0,"kwlr1":1062.0},{"name":"Richmond upon Thames","group":"Outer London","rent2":2254.0,"kwlr2":1332.0,"rent1":1755.0,"kwlr1":1170.0},{"name":"Southwark","group":"Inner London","rent2":2409.0,"kwlr2":1370.0,"rent1":1923.0,"kwlr1":1218.0},{"name":"Sutton","group":"Outer London","rent2":1579.0,"kwlr2":1143.0,"rent1":1256.0,"kwlr1":974.0},{"name":"Tower Hamlets","group":"Inner London","rent2":2436.0,"kwlr2":1406.0,"rent1":2005.0,"kwlr1":1272.0},{"name":"Waltham Forest","group":"Outer London","rent2":1750.0,"kwlr2":1197.0,"rent1":1421.0,"kwlr1":1072.0},{"name":"Wandsworth","group":"Inner London","rent2":2479.0,"kwlr2":1426.0,"rent1":1950.0,"kwlr1":1258.0},{"name":"Westminster","group":"Inner London","rent2":3330.0,"kwlr2":1730.0,"rent1":2563.0,"kwlr1":1504.0}]};
+const GROUP_COLOUR = { 'Inner London': '#E69F00', 'Outer London': '#0072B2' };
+let size = '2', area = 'all';
+const pins = new Set();
+
+const pounds = v => '£' + Math.round(v).toLocaleString('en-GB');
+const median = a => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+const sizeWord = () => (size === '2' ? 'two-bed' : 'one-bed');
+
+function rows() {
+  return D.boroughs
+    .filter(b => area === 'all' || b.group === area)
+    .map(b => ({ ...b, rent: b['rent' + size], kwlr: b['kwlr' + size], saving: b['rent' + size] - b['kwlr' + size] }))
+    .sort((a, b) => a.saving - b.saving);                              // biggest saving at the top
+}
+
+function draw() {
+  const r = rows(), n = r.length, any = pins.size > 0;
+  const faded = b => any && !pins.has(b.name);
+  const names = r.map(b => b.name);
+  const lineX = [], lineY = [], pinX = [], pinY = [];
+  r.forEach(b => { const pinned = pins.has(b.name);                    // pinned rows get a dark connecting line
+                   (pinned ? pinX : lineX).push(b.kwlr, b.rent, null); (pinned ? pinY : lineY).push(b.name, b.name, null); });
+  const top = r[n - 1], bottom = r[0];
+  const xmax = Math.max(...r.map(b => b.rent)) * (n > 1 ? 1.42 : 1.15);   // room on the right for the two labels
+
+  const traces = [
+    { x: lineX, y: lineY, mode: 'lines', line: { color: any ? '#e3e3e3' : '#c9c9c9', width: 3 }, hoverinfo: 'skip', showlegend: false },
+    { x: pinX, y: pinY, mode: 'lines', line: { color: '#555', width: 4 }, hoverinfo: 'skip', showlegend: false },
+    { x: r.map(b => b.kwlr), y: names, mode: 'markers', name: 'KWLR',
+      marker: { symbol: 'diamond', size: 12, color: r.map(b => faded(b) ? '#bfe3d6' : '#009E73') },
+      customdata: r.map(b => [b.group]), hovertemplate: '<b>%{y}</b><br>KWLR rent: £%{x:,.0f} a month<extra></extra>' },
+    { x: r.map(b => b.rent), y: names, mode: 'markers', name: 'Private',
+      marker: { size: 12, color: r.map(b => faded(b) ? '#cfcfcf' : '#444') },
+      customdata: r.map(b => [b.saving, 100 * b.kwlr / b.rent]),
+      hovertemplate: '<b>%{y}</b><br>Private rent: £%{x:,.0f} a month<br>Saving: £%{customdata[0]:,.0f} a month' +
+                     '<br>KWLR = %{customdata[1]:.0f}% of private rent<extra></extra>' },
+    { x: r.map(b => b.rent + xmax * 0.012), y: names, mode: 'text', text: r.map(b => pounds(b.saving)), textposition: 'middle right',
+      textfont: { size: 12, color: r.map(b => faded(b) ? '#b5b5b5' : '#222') }, hoverinfo: 'skip', showlegend: false }
+  ];
+
+  const tick = b => { const c = faded(b) ? '#b5b5b5' : GROUP_COLOUR[b.group];
+                      return pins.has(b.name) ? `<b><span style="color:${c}">${b.name}</span></b>` : `<span style="color:${c}">${b.name}</span>`; };
+  // Label boxes sit in the empty space at the right, with a line to the private-rent dot
+  // the line to each box starts just after the row's £ label
+  const perPixel = (xmax - 800) / Math.max(200, document.getElementById('chart').clientWidth - 220);
+  const callout = (b, text, row, yanchor) => ({ x: b.rent + xmax * 0.012 + 52 * perPixel, y: b.name, text, showarrow: true, arrowhead: 0, arrowwidth: 1, arrowcolor: '#333', standoff: 2,
+    axref: 'x', ax: xmax * 0.99, ayref: 'y', ay: row, xanchor: 'right', yanchor, align: 'left',
+    bgcolor: 'rgba(255,255,255,0.95)', bordercolor: '#bbb', borderpad: 5, font: { size: 13 } });
+  const annotations = n > 1 ? [
+    callout(top, `<b>Biggest saving: ${top.name}</b><br>${pounds(top.saving)} a month<br>private ${pounds(top.rent)}, KWLR ${pounds(top.kwlr)}`,
+            Math.max(n - 2.2, (n - 1) / 2), 'top'),
+    callout(bottom, `<b>Smallest saving: ${bottom.name}</b><br>${pounds(bottom.saving)} a month<br>private ${pounds(bottom.rent)}, KWLR ${pounds(bottom.kwlr)}`,
+            Math.min(1.2, (n - 1) / 2), 'bottom')
+  ] : [];
+
+  Plotly.react('chart', traces, {
+    height: Math.max(320, 26 * n + 90), margin: { l: 190, r: 30, t: 10, b: 60 }, plot_bgcolor: 'white', paper_bgcolor: 'white',
+    font: { size: 13, color: '#222' }, showlegend: false, hoverlabel: { bgcolor: 'white' }, annotations,
+    xaxis: { title: { text: `Monthly rent for a ${sizeWord()} home (£)` }, tickprefix: '£', tickformat: ',', range: [800, xmax],
+             gridcolor: '#ececec', zeroline: false },
+    yaxis: { tickvals: names, ticktext: r.map(tick), range: [-0.7, n - 0.3], fixedrange: true,
+             categoryorder: 'array', categoryarray: names }
+  }, { displayModeBar: false, responsive: true });
+
+  const where = area === 'all' ? 'London' : area;
+  document.getElementById('title').textContent =
+    `A KWLR ${sizeWord()} home saves ${pounds(top.saving)} a month in ${top.name} but ${pounds(bottom.saving)} in ${bottom.name}`;
+  document.getElementById('subtitle').textContent =
+    `Private ${sizeWord()} rent (October 2026) and the Key Worker Living Rent benchmark (2026–27) in ${n} boroughs of ${where}, ` +
+    `sorted by the monthly saving per home.`;
+  const all = D.boroughs.map(b => ({ g: b.group, s: b['rent' + size] - b['kwlr' + size] }));
+  let text = `Median saving for a ${sizeWord()} home: ${pounds(median(all.filter(b => b.g === 'Inner London').map(b => b.s)))} a month in inner London, ` +
+             `${pounds(median(all.filter(b => b.g === 'Outer London').map(b => b.s)))} in outer London.`;
+  if (any) text += ' Pinned: ' + [...pins].map(p => { const b = D.boroughs.find(x => x.name === p);
+    return `${p} ${pounds(b['rent' + size] - b['kwlr' + size])}`; }).join(' · ') + '.';
+  document.getElementById('summary').textContent = text;
+}
+
+function drawPins() {
+  document.getElementById('pins').innerHTML = [...pins].map(p =>
+    `<span class="pin">${p}<button type="button" aria-label="Remove ${p}" data-p="${p}">×</button></span>`).join('');
+}
+
+function segment(id, onPick) {
+  const box = document.getElementById(id);
+  box.addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    onPick(btn.dataset.v); draw();
+  });
+}
+segment('size', v => { size = v; });
+segment('area', v => { area = v; });
+
+document.getElementById('names').innerHTML = D.boroughs.map(b => b.name).sort().map(n => `<option value="${n}">`).join('');
+const find = document.getElementById('find');
+find.addEventListener('change', () => {
+  const q = find.value.trim().toLowerCase();
+  const b = D.boroughs.find(x => x.name.toLowerCase() === q) || D.boroughs.find(x => x.name.toLowerCase().startsWith(q));
+  if (q && b) { pins.add(b.name); if (area !== 'all' && b.group !== area) document.querySelector('#area button[data-v=all]').click(); }
+  find.value = ''; drawPins(); draw();
+});
+document.getElementById('pins').addEventListener('click', e => {
+  const p = e.target.dataset.p; if (!p) return; pins.delete(p); drawPins(); draw();
+});
+draw();
+document.getElementById('chart').on('plotly_click', e => {
+  const name = e.points[0].y; if (!name) return;
+  pins.has(name) ? pins.delete(name) : pins.add(name); drawPins(); draw();
+});
+</script>
+</body>
+</html>
